@@ -260,7 +260,8 @@ export class Whispers
         // Message already received
         if(this.game.server.initData)
         {
-            for(const whisper of this.game.server.initData.whispers)
+            // 多人服务只同步在线状态，握手包里没有 whispers，这里要容错
+            for(const whisper of this.game.server.initData.whispers ?? [])
                 this.data.insert(whisper)
         }
     }

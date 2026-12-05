@@ -10,6 +10,11 @@ export class Reveal
         this.game = Game.getInstance()
         
         this.step = -1
+
+        // 登录门禁放开后不应再停在「CLICK TO START」
+        this.accountReady = false
+        this.resumeIntro = null
+
         const respawn = this.game.respawns.getDefault()
         this.position = respawn.position.clone()
         this.position2Uniform = uniform(vec2(this.position.x, this.position.z))
@@ -62,6 +67,19 @@ export class Reveal
             value.x = _position.x
             value.y = _position.z
         }
+    }
+
+    /**
+     * 登录门禁放开时由 Account 调用，保证「登录完就能进游戏」。
+     * - 开场还没走到等待点击：置位 accountReady，等 updateStep(0) 时直接跳过
+     * - 开场已经停在「CLICK TO START」：拿保存下来的 resumeIntro 立即继续
+     */
+    startFromAccount()
+    {
+        this.accountReady = true
+        const resume = this.resumeIntro
+        if(resume)
+            resume()
     }
 
     updateStep(step)
@@ -119,7 +137,7 @@ export class Reveal
 
                 // Click
                 // 已经登录（门禁已放开）就不必再停在"按任意键开始"，直接播放揭示
-                if(location.hash.match(/skip/i) || (this.game.account && !this.game.account.gated))
+                if(location.hash.match(/skip/i) || this.accountReady || (this.game.account && !this.game.account.gated))
                 {
                     this.updateStep(1)
                 }
@@ -128,10 +146,14 @@ export class Reveal
                     // Next function
                     const next = () =>
                     {
+                        this.resumeIntro = null
                         this.updateStep(1)
                         this.game.inputs.events.off('introStart', inputCallback)
                         this.game.rayCursor.removeIntersect(intersect)
                     }
+
+                    // 记住「继续」入口，登录门禁放开时直接调用
+                    this.resumeIntro = next
 
                     // Input callback
                     const inputCallback = () =>
